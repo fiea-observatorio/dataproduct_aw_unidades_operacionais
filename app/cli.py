@@ -79,3 +79,48 @@ def list_profiles():
             f'{u.name} (bi_filter_param {user.get_bi_filter_param(u.id)})' for u in user.units
         ) or 'nenhuma unidade'
         click.echo(f'{user.username} (id {user.id}, role {user.role}): {units}')
+
+
+ppr_cli = AppGroup('ppr', help='Confere o PPR desta plataforma contra o banco do PPR.')
+
+
+@ppr_cli.command('depara')
+def check_depara():
+    """Confere o de-para perfil + negócio -> cesta contra o banco do PPR.
+
+    Lista cada combinação perfil + negócio com a cesta que ela vê (ou o
+    problema), e as cestas do PPR que nenhuma unidade alcança.
+    """
+    from app.services.ppr.depara import cesta_da_unidade
+    from app.services.ppr.repository import obter_mapa_indicadores
+
+    cestas = {info.cesta for participacoes in obter_mapa_indicadores().values() for info in participacoes}
+    if not cestas:
+        raise click.ClickException(
+            'dbo.mapa_indicadores vazio ou inacessível: confira DATABASE_URL_PPR.'
+        )
+
+    usadas = set()
+    problemas = 0
+    for user in User.query.order_by(User.id).all():
+        for unit in user.units:
+            cesta = cesta_da_unidade(user.username, unit.name)
+            if cesta is None:
+                situacao = 'SEM DE-PARA'
+                problemas += user.role != 'admin'
+            elif cesta not in cestas:
+                situacao = f'"{cesta}" NÃO EXISTE NO PPR'
+                problemas += 1
+            else:
+                situacao = f'ok -> {cesta}'
+                usadas.add(cesta)
+            click.echo(f'{user.username} / {unit.name}: {situacao}')
+
+    sobra = sorted(cestas - usadas)
+    if sobra:
+        click.echo('\nCestas do PPR sem unidade nesta plataforma:')
+        for cesta in sobra:
+            click.echo(f'  {cesta}')
+
+    if problemas:
+        raise click.ClickException(f'{problemas} combinação(ões) com problema.')

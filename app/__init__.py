@@ -73,7 +73,7 @@ def create_app(config_name=None):
     Swagger(app, config=swagger_config, template=swagger_template)
 
     # Register blueprints
-    from app.routes import auth, units, admin, reports, steps, external, production, budget, health
+    from app.routes import auth, units, admin, reports, steps, external, production, budget, health, ppr
 
     app.register_blueprint(auth.bp, url_prefix='/api/auth')
     app.register_blueprint(units.bp, url_prefix='/api/units')
@@ -83,6 +83,7 @@ def create_app(config_name=None):
     app.register_blueprint(external.bp, url_prefix='/api/external')
     app.register_blueprint(production.bp, url_prefix='/api/production')
     app.register_blueprint(budget.bp, url_prefix='/api/budget')
+    app.register_blueprint(ppr.bp, url_prefix='/api/ppr')
 
     # Health check público (/health e /api/health)
     app.register_blueprint(health.bp)
@@ -92,7 +93,8 @@ def create_app(config_name=None):
     register_error_handlers(app)
 
     # Comandos de terminal (flask idigital ...)
-    from app.cli import idigital_cli
+    from app.cli import idigital_cli, ppr_cli
     app.cli.add_command(idigital_cli)
+    app.cli.add_command(ppr_cli)
 
     return app

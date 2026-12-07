@@ -37,6 +37,13 @@ class Config:
     POWERBI_AUTHORITY_URL = os.getenv('POWERBI_AUTHORITY_URL', 'https://login.microsoftonline.com/organizations')
     POWERBI_SCOPE = os.getenv('POWERBI_SCOPE', 'https://analysis.windows.net/powerbi/api/.default')
 
+    # PPR — mesmas fontes da Plataforma de Gestão. O banco próprio do PPR
+    # (mapa de indicadores, pesos, ordens e marcações) só é lido aqui; quem
+    # edita é a gestão. A fato vem do dw (DATABASE_URL_DW).
+    PPR_DATABASE_URL = os.getenv('DATABASE_URL_PPR')
+    PPR_FATO_TABELA = os.getenv('PPR_FATO_TABELA', 'dw.fato_planejamento_indicadores')
+    PPR_CACHE_MINUTOS = int(os.getenv('PPR_CACHE_MINUTOS', 10))
+
     # CORS
     CORS_ORIGINS = os.getenv('CORS_ORIGINS', 'http://localhost:3000').split(',')
 
