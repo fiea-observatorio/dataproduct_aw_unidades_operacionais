@@ -12,13 +12,16 @@ mesmos de lá, para que as duas plataformas mostrem os mesmos números:
 - `transform.py`   linha bruta da fato -> Registro
 - `repository.py`  leitura do dw e do banco próprio do PPR, com cache
 - `service.py`     filtros e tabela de uma cesta
+- `fechamento.py`  novembro e dezembro ocultos até a liberação de cada mês
 - `depara.py`      perfil + negócio desta plataforma -> cesta do PPR
 
 Diferenças em relação à gestão:
 - Não há mapa de acessos por e-mail nem área de administração: quem está
-  logado numa unidade vê o PPR dela. Pesos, ordens e marcações de "Sem
-  Mensuração" continuam sendo editados na gestão e chegam aqui porque as
-  duas plataformas leem as mesmas tabelas.
+  logado numa unidade vê o PPR dela. Pesos, ordens, marcações de "Sem
+  Mensuração" e a liberação de novembro e dezembro continuam sendo feitos na
+  gestão e chegam aqui porque as duas plataformas leem as mesmas tabelas.
+- Sem administradores, ninguém aqui vê novembro ou dezembro antes de a
+  gestão liberar aquele mês.
 - A cesta não é escolhida pelo usuário: sai do de-para da unidade logada.
 - A aba Gatilhos e o relatório em PDF não foram trazidos.
 """

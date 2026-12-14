@@ -3,13 +3,16 @@
 Mesmo cálculo da aba PPR da Plataforma de Gestão, sem o mapa de acessos de lá:
 quem está logado numa unidade vê o PPR dela. A cesta não é escolhida pelo
 usuário — sai do de-para perfil + negócio -> cesta (app/services/ppr/depara.py).
+
+Novembro e dezembro seguem a liberação feita na gestão, mês a mês: até lá,
+não aparecem aqui (app/services/ppr/fechamento.py).
 """
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 
 from app.middleware.auth import get_current_user
 from app.models import Unit
-from app.services.ppr import service
+from app.services.ppr import fechamento, service
 from app.services.ppr.depara import cesta_da_unidade
 
 bp = Blueprint('ppr', __name__)
@@ -73,7 +76,10 @@ def get_filtros():
         description: ID do negócio logado (junto com o perfil, define a cesta)
     responses:
       200:
-        description: Cesta, entidade, opções de ano e mês e o período inicial
+        description: >
+          Cesta, entidade, opções de ano e mês, o período inicial e os
+          meses ({ano, mes}) ocultos ao usuário (meses_ocultos) por ainda
+          aguardarem liberação na gestão (meses_pendentes)
       400:
         description: unit_id ausente
       403:
@@ -86,7 +92,7 @@ def get_filtros():
     contexto, erro = _resolver_unidade()
     if erro:
         return erro
-    return jsonify({**contexto, **service.filtros()}), 200
+    return jsonify({**contexto, **service.filtros(fechamento.visao_usuario())}), 200
 
 
 @bp.route('', methods=['GET'])
@@ -119,7 +125,9 @@ def get_ppr():
       400:
         description: unit_id ausente
       403:
-        description: Usuário não tem acesso à unidade
+        description: >
+          Usuário não tem acesso à unidade, ou o mês pedido é um novembro
+          ou dezembro ainda não liberado
       404:
         description: Unidade sem de-para para o PPR, ou cesta ausente no PPR
       503:
@@ -129,12 +137,16 @@ def get_ppr():
     if erro:
         return erro
 
+    visao = fechamento.visao_usuario()
     ano = request.args.get('ano', type=int)
     mes = request.args.get('mes', type=int)
     # Sem período a consulta somaria todos os meses — cai no inicial.
     if ano is None or mes is None:
-        padrao = service.filtros()
+        padrao = service.filtros(visao)
         ano = padrao['default_ano'] if ano is None else ano
         mes = padrao['default_mes'] if mes is None else mes
 
-    return jsonify(service.consultar(contexto['cesta'], ano, mes)), 200
+    try:
+        return jsonify(service.consultar(contexto['cesta'], ano, mes, visao)), 200
+    except fechamento.FechamentoRestrito as restrito:
+        return jsonify({'error': str(restrito)}), 403

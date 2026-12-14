@@ -3,10 +3,19 @@
 
 Mesma saída de `PprService` da gestao-api — os campos têm os mesmos nomes
 para que a tela reproduza a de lá.
+
+Tudo parte da base que o usuário pode ver: um novembro ou um dezembro ainda
+não liberado não existe para ele (ver fechamento.py).
 """
 import math
 
 from app.services.ppr import repository
+from app.services.ppr.fechamento import (
+    VisaoFechamento,
+    campos_fechamento,
+    exigir_visivel,
+    sem_meses_ocultos,
+)
 from app.services.ppr.formatting import arredondar_pct, format_pct, js_round, to_fixed
 from app.services.ppr.periodo import (
     ANO_MINIMO_FILTRO,
@@ -45,13 +54,16 @@ def cestas_disponiveis() -> list[str]:
     return [cesta for cesta, _ in sorted(ordem.items(), key=lambda item: (item[1], item[0]))]
 
 
-def filtros() -> dict:
+def filtros(visao: VisaoFechamento) -> dict:
     """Anos e meses dos slicers, mais o período inicial sugerido.
 
     O período inicial é o mesmo da gestão — calculado sobre todas as cestas —
     para que as duas plataformas abram no mesmo mês.
     """
-    dados = [r for r in repository.listar_ppr() if r.ano is None or r.ano >= ANO_MINIMO_FILTRO]
+    dados = [
+        r for r in sem_meses_ocultos(repository.listar_ppr(), visao)
+        if r.ano is None or r.ano >= ANO_MINIMO_FILTRO
+    ]
     anos = sorted({r.ano for r in dados if r.ano is not None})
 
     # Seleção inicial = último período com dado realizado (espelha o painel).
@@ -65,13 +77,22 @@ def filtros() -> dict:
         'meses': [{'valor': str(mes), 'rotulo': capitalizar(MESES_PT[mes])} for mes in range(1, 13)],
         'default_ano': default_ano,
         'default_mes': default_mes,
+        **campos_fechamento(visao, anos),
     }
 
 
-def consultar(cesta: str, ano: int | None, mes: int | None) -> dict:
-    """Tabela de indicadores e total da cesta, já calculados."""
-    dados = repository.listar_ppr()
-    lookup_meta = construir_lookup_meta_anual(dados)
+def consultar(cesta: str, ano: int | None, mes: int | None, visao: VisaoFechamento) -> dict:
+    """Tabela de indicadores e total da cesta, já calculados.
+
+    Levanta `FechamentoRestrito` para um mês ainda oculto ao usuário.
+    """
+    exigir_visivel(visao, ano, mes)
+
+    todos = repository.listar_ppr()
+    # A meta anual é o alvo de dezembro, mas é meta — divulgada o ano inteiro
+    # na coluna "Meta <ano>" —, não resultado: sai da base completa.
+    lookup_meta = construir_lookup_meta_anual(todos)
+    dados = sem_meses_ocultos(todos, visao)
 
     # R9 — as segmentações do Power BI.
     filtrados = [

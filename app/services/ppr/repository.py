@@ -7,7 +7,8 @@ Duas fontes, as mesmas da Plataforma de Gestão:
 - banco próprio do PPR (`DATABASE_URL_PPR`, hoje `aplicacaopprprod`):
   `dbo.mapa_indicadores` diz em que cesta cada indicador entra, com peso e
   ordem; as demais tabelas guardam as customizações feitas na área de
-  administração da gestão (pesos, ordens e marcações de "Sem Mensuração").
+  administração da gestão (pesos, ordens, marcações de "Sem Mensuração" e a
+  liberação do fechamento anual).
 
 Esta plataforma nunca escreve em nenhuma das duas. Montar a lista custa uma
 leitura da fato e cinco consultas pequenas, e o resultado só muda quando o dw
@@ -41,6 +42,9 @@ _PESOS_CUSTOMIZADOS = text('SELECT cesta, cd_indicador, peso FROM dbo.pesos_indi
 _ORDEM_CESTAS = text('SELECT cesta, ordem FROM dbo.ordem_cestas')
 _ORDEM_INDICADORES = text('SELECT cesta, cd_indicador, ordem FROM dbo.ordem_indicadores')
 _SEM_MENSURACAO = text('SELECT cd_indicador, ano, mes FROM dbo.indicadores_sem_mensuracao')
+# Liberação dos resultados de novembro e de dezembro, por ano e mês, gravada
+# pela administração da gestão. Ver app/services/ppr/fechamento.py.
+_FECHAMENTO_ANUAL = text('SELECT ano, mes, liberado FROM dbo.fechamento_anual WHERE painel = :painel')
 
 _lock = threading.Lock()
 _cache = {'registros': None, 'expira_em': 0.0}
@@ -88,6 +92,14 @@ def _consultar_customizacao(consulta, descricao: str):
             descricao, erro,
         )
         return []
+
+
+def obter_meses_liberados(painel: str) -> frozenset[tuple[int, int]]:
+    """Meses liberados, como pares (ano, mes). Falhas sobem: quem chama decide
+    o que fazer sem a tabela (o PPR mantém novembro e dezembro bloqueados)."""
+    with _engine_ppr().connect() as conexao:
+        linhas = conexao.execute(_FECHAMENTO_ANUAL, {'painel': painel})
+        return frozenset((int(linha.ano), int(linha.mes)) for linha in linhas if linha.liberado)
 
 
 def obter_mapa_indicadores() -> dict[int, list[ParticipacaoMapa]]:
